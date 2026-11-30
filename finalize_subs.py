@@ -27,6 +27,7 @@ class FinalizeResult:
 
 def finalize_docx(path: Path) -> FinalizeResult:
     clean_subs.remove_sources_from_docx(path, path)
+    thumbnail_subs.crop_thumbnail_in_docx(path)
     try:
         thumbnail_path = thumbnail_subs.export_thumbnail_from_docx(path)
     except ValueError as exc:

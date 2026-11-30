@@ -4,12 +4,17 @@
 from __future__ import annotations
 
 import argparse
+from io import BytesIO
+import os
 import posixpath
 import re
 import sys
+import tempfile
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
 import xml.etree.ElementTree as ET
+
+from PIL import Image, ImageOps
 
 
 WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -25,6 +30,8 @@ YT_TITLE_LABELS = (
 )
 TRAILING_PAREN_RE = re.compile(r"\s*[\(（][^()（）]*[\)）]\s*$")
 UNSAFE_FILENAME_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+THUMBNAIL_RATIO_WIDTH = 16
+THUMBNAIL_RATIO_HEIGHT = 9
 
 
 def _paragraph_texts(docx_path: Path) -> list[str]:
@@ -104,6 +111,62 @@ def _first_document_image_name(docx: ZipFile) -> str | None:
         if image_name in docx.namelist():
             return image_name
     return None
+
+
+def _center_crop_16_by_9(image_bytes: bytes) -> bytes | None:
+    with Image.open(BytesIO(image_bytes)) as source:
+        image = ImageOps.exif_transpose(source)
+        width, height = image.size
+        if width * THUMBNAIL_RATIO_HEIGHT == height * THUMBNAIL_RATIO_WIDTH:
+            return None
+
+        scale = min(
+            width // THUMBNAIL_RATIO_WIDTH,
+            height // THUMBNAIL_RATIO_HEIGHT,
+        )
+        if scale <= 0:
+            return None
+
+        crop_width = THUMBNAIL_RATIO_WIDTH * scale
+        crop_height = THUMBNAIL_RATIO_HEIGHT * scale
+        left = (width - crop_width) // 2
+        top = (height - crop_height) // 2
+        cropped = image.crop((left, top, left + crop_width, top + crop_height))
+        output = BytesIO()
+        image_format = source.format or "PNG"
+        if image_format.upper() in {"JPEG", "JPG"} and cropped.mode not in {"RGB", "L"}:
+            cropped = cropped.convert("RGB")
+        cropped.save(output, format=image_format)
+        return output.getvalue()
+
+
+def crop_thumbnail_in_docx(docx_path: Path) -> bool:
+    """Center-crop the first referenced DOCX image to 16:9 in place."""
+    with ZipFile(docx_path, "r") as source:
+        image_name = _first_document_image_name(source)
+        if image_name is None:
+            return False
+        cropped_bytes = _center_crop_16_by_9(source.read(image_name))
+        if cropped_bytes is None:
+            return False
+        entries = [(info, source.read(info.filename)) for info in source.infolist()]
+
+    fd, temp_name = tempfile.mkstemp(
+        prefix=f".{docx_path.name}.", suffix=".tmp", dir=docx_path.parent
+    )
+    os.close(fd)
+    temp_path = Path(temp_name)
+    try:
+        with ZipFile(temp_path, "w", compression=ZIP_DEFLATED) as destination:
+            for info, data in entries:
+                if info.filename == image_name:
+                    data = cropped_bytes
+                destination.writestr(info, data)
+        temp_path.chmod(docx_path.stat().st_mode)
+        temp_path.replace(docx_path)
+    finally:
+        temp_path.unlink(missing_ok=True)
+    return True
 
 
 def export_thumbnail_from_docx(docx_path: Path, output_dir: Path | None = None) -> Path:

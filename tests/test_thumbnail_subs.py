@@ -8,6 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import xml.etree.ElementTree as ET
 
 from docx import Document
+from PIL import Image
 
 import thumbnail_subs
 
@@ -107,6 +108,28 @@ class ThumbnailSubsTest(unittest.TestCase):
             output_path = thumbnail_subs.export_thumbnail_from_docx(docx_path)
 
             self.assertEqual(output_path.read_bytes(), PNG_BYTES)
+
+    def test_crop_thumbnail_in_docx_replaces_embedded_image_with_16_by_9_crop(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            docx_path = root / "sample.docx"
+            image_path = root / "thumbnail.png"
+            Image.new("RGB", (160, 100), "white").save(image_path)
+            doc = Document()
+            doc.add_paragraph("建議YT標題：")
+            doc.add_paragraph("Sample Title (中文標題)")
+            doc.add_picture(str(image_path))
+            doc.save(docx_path)
+
+            self.assertTrue(thumbnail_subs.crop_thumbnail_in_docx(docx_path))
+            output_path = thumbnail_subs.export_thumbnail_from_docx(docx_path)
+
+            with Image.open(output_path) as image:
+                self.assertEqual(image.size, (160, 90))
+            with Image.open(image_path) as image:
+                self.assertEqual(image.size, (160, 100))
 
 
 if __name__ == "__main__":
