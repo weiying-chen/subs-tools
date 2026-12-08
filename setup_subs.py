@@ -376,6 +376,7 @@ def parse_args() -> argparse.Namespace:
         help="Overwrite existing outputs.",
     )
     p.add_argument("--skip-video", action="store_true", help="Extract transcripts without resolving, copying, or downloading video URLs.")
+    p.add_argument("--video-source", type=Path, help="Copy a matching video from this folder before trying a download.")
     p.add_argument(
         "--out",
         choices=["both", "txt", "baseline"],
@@ -454,15 +455,43 @@ def main() -> int:
             print(f"[wrote] {out_path} ({len(lines)} lines)")
 
         if first_url:
-            video_sources.append((docx_path.parent, first_url))
+            video_sources.append((docx_path, first_url))
 
-    return prepare_videos(video_sources)
+    return prepare_videos(video_sources, getattr(args, "video_source", None))
 
 
-def prepare_videos(video_sources: list[tuple[Path, str]]) -> int:
+VIDEO_EXTENSIONS = {".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi"}
+
+
+def matching_video(directory: Path, docx_path: Path, url: str) -> Path | None:
+    def compact(value: str) -> str:
+        return "".join(char for char in value.casefold() if char.isalnum())
+
+    parsed = urllib.parse.urlparse(url)
+    video_id = urllib.parse.parse_qs(parsed.query).get("v", [""])[0]
+    if parsed.hostname == "youtu.be":
+        video_id = parsed.path.strip("/")
+    stem = re.sub(r"\s*(?:\[\d+\]|\(\d+\))$", "", docx_path.stem)
+    title = compact(stem.partition("_")[2].split(" - ", 1)[0])
+    candidates = [
+        path for path in sorted(directory.iterdir())
+        if path.suffix.lower() in VIDEO_EXTENSIONS and path.is_file() and path.stat().st_size > 0
+    ]
+    by_id = [
+        path for path in candidates
+        if video_id and re.search(rf"(?<![\w-]){re.escape(video_id)}(?![\w-])", path.stem)
+    ]
+    if by_id:
+        return by_id[0] if len(by_id) == 1 else None
+    by_title = [path for path in candidates if len(title) >= 6 and title in compact(path.stem)]
+    return by_title[0] if len(by_title) == 1 else None
+
+
+def prepare_videos(video_sources: list[tuple[Path, str]], video_source: Path | None = None) -> int:
     handled_video_urls: set[tuple[Path, str]] = set()
     status = 0
-    for folder, first_url in video_sources:
+    for docx_path, first_url in video_sources:
+        folder = docx_path.parent
         try:
             youtube_url = resolve_youtube_url(first_url)
         except RuntimeError as error:
@@ -484,8 +513,19 @@ def prepare_videos(video_sources: list[tuple[Path, str]]) -> int:
 
         if youtube_url:
             try:
+                existing = matching_video(folder, docx_path, youtube_url)
+                if existing is not None:
+                    print(f"[skip] video already present: {existing}")
+                    continue
+                local = matching_video(video_source, docx_path, youtube_url) if video_source else None
+                if local is not None:
+                    target = folder / local.name
+                    with local.open("rb") as source, target.open("xb") as dest:
+                        shutil.copyfileobj(source, dest)
+                    print(f"[copied] {target}")
+                    continue
                 download_youtube_video(youtube_url, folder)
-            except (RuntimeError, subprocess.CalledProcessError) as error:
+            except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
                 print(f"[error] video download failed: {error}", file=sys.stderr)
                 status = 1
                 continue

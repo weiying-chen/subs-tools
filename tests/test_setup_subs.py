@@ -144,6 +144,29 @@ class SetupSubsYoutubeTest(unittest.TestCase):
             )
         urlopen.assert_not_called()
 
+    def test_import_copies_matching_title_without_downloading(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            downloads = root / "downloads"
+            batch = root / "batch"
+            downloads.mkdir()
+            batch.mkdir()
+            video = downloads / "支氣管擴張症 中醫有解莊佳穎大愛學漢醫20231025 - 大愛學漢醫 (720p, h264).mp4"
+            video.write_bytes(b"video")
+            (downloads / "unrelated.mp4").write_bytes(b"other")
+            docx = batch / "大愛學漢醫_支氣管擴張症 中醫有解.docx"
+            url = "https://www.youtube.com/watch?v=ZWhrcbcrNwk"
+            with (
+                mock.patch.object(setup_module, "download_youtube_video") as download,
+                mock.patch.object(setup_module, "copy_to_clipboard", return_value=True),
+            ):
+                self.assertEqual(setup_module.prepare_videos([(docx, url)], downloads), 0)
+                self.assertEqual(setup_module.prepare_videos([(docx, url)]), 0)
+            download.assert_not_called()
+            self.assertTrue(video.exists())
+            self.assertEqual((batch / video.name).read_bytes(), b"video")
+            self.assertFalse((batch / "unrelated.mp4").exists())
+
     def test_duplicate_video_url_is_downloaded_once_per_run(self) -> None:
         youtube_url = "https://www.youtube.com/watch?v=tCL86SwAlFI"
         with tempfile.TemporaryDirectory() as tmpdir:

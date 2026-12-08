@@ -20,7 +20,7 @@ def setup_and_copy(plan: dict[Path, list[Path]], root: Path) -> int:
             continue
         try:
             subprocess.run(
-                [sys.executable, str(SETUP_SCRIPT), str(destination)],
+                [sys.executable, str(SETUP_SCRIPT), "--video-source", str(sources[0].parent.resolve()), str(destination)],
                 cwd=destination,
                 check=True,
             )
