@@ -52,6 +52,7 @@ file with work in progress by generating into temporary output paths.
 - `review-subs`: play a matching video and SRT in Windows MPV with review styling.
 - `ref_subs.py`: build paired pre-edit/post-edit Markdown reference bundles from completed subtitle DOCX files.
 - `convert-subs`: convert transcript BODY `.txt` files into `.srt` files.
+- `move-subs`: move matched DOCX and TXT files from Windows Downloads into dated programme folders.
 - `thumbnail_subs.py`: export the DOCX thumbnail image using the English YouTube title.
 - `gen_subs.sh`: generate `_al.docx` outputs from `.txt` + source `.docx`.
 - `setup_subs.py`: extract subtitle rows, write sectioned `.txt` + raw `.baseline.txt`, and download a linked YouTube video.
@@ -60,6 +61,8 @@ file with work in progress by generating into temporary output paths.
   applying clean source text and merging identical touching cues after correction.
 
 ## Usage
+
+Run `move-subs` to move matches from Windows Downloads, or `move-subs --dry-run` to preview the move. Pass a source directory to use another location, or `--programme key-to-wisdom` to limit the scan to one programme.
 
 Generate subtitle docx files:
 
