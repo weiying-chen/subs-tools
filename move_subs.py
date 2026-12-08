@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import sys
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -68,8 +69,12 @@ def move_batches(plan: dict[Path, list[Path]]) -> None:
             print(f"[moved] {destination / source.name}")
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(
+    *,
+    after_move: Callable[[dict[Path, list[Path]], Path], int] | None = None,
+    description: str | None = __doc__,
+) -> int:
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("source", nargs="?", type=Path, default=DOWNLOADS)
     parser.add_argument("--root", type=Path, default=SUBTITLE_ROOT)
     parser.add_argument("--programme", help="limit the move to one Chinese name or English folder name")
@@ -80,7 +85,8 @@ def main() -> int:
         parser.error(f"unknown or ambiguous programme: {args.programme}")
     date = datetime.now(ZoneInfo("Asia/Taipei")).date().isoformat()
     try:
-        plan = build_plan(args.source.expanduser(), args.root.expanduser(), date, programme)
+        root = args.root.expanduser().resolve()
+        plan = build_plan(args.source.expanduser(), root, date, programme)
         if not plan:
             print(f"[skip] no matching subtitle files in {args.source.expanduser()}")
             return 0
@@ -90,6 +96,8 @@ def main() -> int:
                     print(f"[target] {source} -> {destination / source.name}")
             return 0
         move_batches(plan)
+        if after_move is not None:
+            return after_move(plan, root)
     except OSError as exc:
         print(f"[error] {exc}", file=sys.stderr)
         return 1

@@ -53,6 +53,7 @@ file with work in progress by generating into temporary output paths.
 - `ref_subs.py`: build paired pre-edit/post-edit Markdown reference bundles from completed subtitle DOCX files.
 - `convert-subs`: convert transcript BODY `.txt` files into `.srt` files.
 - `move-subs`: move matched DOCX and TXT files from Windows Downloads into dated programme folders.
+- `import-subs`: move subtitle inputs, run setup for DOCX batches, and copy the first batch path with `wl-copy`.
 - `thumbnail_subs.py`: export the DOCX thumbnail image using the English YouTube title.
 - `gen_subs.sh`: generate `_al.docx` outputs from `.txt` + source `.docx`.
 - `setup_subs.py`: extract subtitle rows, write sectioned `.txt` + raw `.baseline.txt`, and download a linked YouTube video.
@@ -63,6 +64,8 @@ file with work in progress by generating into temporary output paths.
 ## Usage
 
 Run `move-subs` to move matches from Windows Downloads, or `move-subs --dry-run` to preview the move. Pass a source directory to use another location, or `--programme key-to-wisdom` to limit the scan to one programme.
+
+Run `import-subs` from any directory. By default it imports from Windows Downloads into `~/text/subs`. After setup, type `cd ` and paste the copied absolute batch path. Existing TXT files are preserved. The same source, programme filter, and dry-run options are available.
 
 Generate subtitle docx files:
 
