@@ -151,7 +151,7 @@ class SetupSubsYoutubeTest(unittest.TestCase):
             for path in docx_paths:
                 path.touch()
 
-            args = SimpleNamespace(paths=docx_paths, mode="auto", out="both", force=False)
+            args = SimpleNamespace(paths=docx_paths, mode="auto", out="both", force=False, skip_video=False)
             with (
                 mock.patch.object(setup_module, "parse_args", return_value=args),
                 mock.patch.object(setup_module, "extract_ts_lines", return_value=[]),
@@ -167,6 +167,27 @@ class SetupSubsYoutubeTest(unittest.TestCase):
                 self.assertEqual(setup_module.main(), 0)
 
         download.assert_called_once_with(youtube_url, docx_paths[0].parent)
+
+    def test_download_failure_does_not_block_later_transcripts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = [Path(tmpdir) / name for name in ("one.docx", "two.docx")]
+            args = SimpleNamespace(paths=paths, mode="auto", out="both", force=False, skip_video=False)
+            url = "https://www.youtube.com/watch?v=tCL86SwAlFI"
+
+            def fail_download(*_args):
+                self.assertTrue(paths[1].with_suffix(".txt").exists())
+                self.assertTrue(paths[1].with_suffix(".baseline.txt").exists())
+                raise RuntimeError("download failed")
+
+            with (
+                mock.patch.object(setup_module, "parse_args", return_value=args),
+                mock.patch.object(setup_module, "gather_docx_paths", return_value=paths),
+                mock.patch.object(setup_module, "extract_ts_lines", return_value=[]),
+                mock.patch.object(setup_module, "find_first_docx_url", return_value=url),
+                mock.patch.object(setup_module, "copy_to_clipboard", return_value=True),
+                mock.patch.object(setup_module, "download_youtube_video", side_effect=fail_download),
+            ):
+                self.assertEqual(setup_module.main(), 1)
 
 
 if __name__ == "__main__":

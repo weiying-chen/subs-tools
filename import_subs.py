@@ -13,6 +13,7 @@ SETUP_SCRIPT = Path(__file__).resolve().with_name("setup_subs.py")
 
 def setup_and_copy(plan: dict[Path, list[Path]], root: Path) -> int:
     status = 0
+    failed_batches: set[Path] = set()
     for destination, sources in plan.items():
         if not any(path.suffix.lower() == ".docx" for path in sources):
             print(f"[skip] no DOCX to set up in {destination}")
@@ -25,11 +26,12 @@ def setup_and_copy(plan: dict[Path, list[Path]], root: Path) -> int:
             )
         except (OSError, subprocess.CalledProcessError) as exc:
             print(f"[error] setup failed for {destination}: {exc}", file=sys.stderr)
+            failed_batches.add(destination)
             status = 1
 
-    paths = [destination.relative_to(root).as_posix() for destination in plan]
-    for path in paths:
-        print(f"[ready] {path}")
+    for destination in plan:
+        label = "partial" if destination in failed_batches else "ready"
+        print(f"[{label}] {destination.relative_to(root).as_posix()}")
     clipboard_path = str(next(iter(plan)).resolve())
     try:
         subprocess.run(["wl-copy"], input=clipboard_path, text=True, check=True)

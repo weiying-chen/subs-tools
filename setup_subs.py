@@ -375,6 +375,7 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Overwrite existing outputs.",
     )
+    p.add_argument("--skip-video", action="store_true", help="Extract transcripts without resolving, copying, or downloading video URLs.")
     p.add_argument(
         "--out",
         choices=["both", "txt", "baseline"],
@@ -427,11 +428,11 @@ def main() -> int:
         print("[error] no .docx files found")
         return 2
 
-    handled_video_urls: set[str] = set()
+    video_sources: list[tuple[Path, str]] = []
     for docx_path in docx_paths:
         try:
             lines = extract_ts_lines(docx_path, mode=args.mode)
-            first_url = find_first_docx_url(docx_path)
+            first_url = None if args.skip_video else find_first_docx_url(docx_path)
         except (zipfile.BadZipFile, KeyError, ET.ParseError) as exc:
             print(f"[skip] invalid docx: {docx_path} ({exc})")
             continue
@@ -453,37 +454,45 @@ def main() -> int:
             print(f"[wrote] {out_path} ({len(lines)} lines)")
 
         if first_url:
+            video_sources.append((docx_path.parent, first_url))
+
+    return prepare_videos(video_sources)
+
+
+def prepare_videos(video_sources: list[tuple[Path, str]]) -> int:
+    handled_video_urls: set[tuple[Path, str]] = set()
+    status = 0
+    for folder, first_url in video_sources:
+        try:
+            youtube_url = resolve_youtube_url(first_url)
+        except RuntimeError as error:
+            print(f"[error] {error}", file=sys.stderr)
+            status = 1
+            continue
+
+        clipboard_url = youtube_url or first_url
+        key = (folder, clipboard_url)
+        if key in handled_video_urls:
+            print(f"[skip] video URL already handled: {clipboard_url}")
+            continue
+        handled_video_urls.add(key)
+
+        if copy_to_clipboard(clipboard_url):
+            print(f"[copied] {clipboard_url}")
+        else:
+            print("[warn] URL found but failed to copy with wl-copy", file=sys.stderr)
+
+        if youtube_url:
             try:
-                youtube_url = resolve_youtube_url(first_url)
-            except RuntimeError as error:
-                print(f"[error] {error}", file=sys.stderr)
-                return 1
-
-            clipboard_url = youtube_url or first_url
-            if clipboard_url in handled_video_urls:
-                print(f"[skip] video URL already handled: {clipboard_url}")
+                download_youtube_video(youtube_url, folder)
+            except (RuntimeError, subprocess.CalledProcessError) as error:
+                print(f"[error] video download failed: {error}", file=sys.stderr)
+                status = 1
                 continue
-            handled_video_urls.add(clipboard_url)
-
-            if copy_to_clipboard(clipboard_url):
-                print(f"[copied] {clipboard_url}")
-            else:
-                print(
-                    "[warn] URL found but failed to copy with wl-copy",
-                    file=sys.stderr,
-                )
-
-            if youtube_url:
-                try:
-                    download_youtube_video(youtube_url, docx_path.parent)
-                except (RuntimeError, subprocess.CalledProcessError) as error:
-                    print(f"[error] video download failed: {error}", file=sys.stderr)
-                    return 1
-                print(f"[downloaded] {youtube_url}")
-            else:
-                print(f"[warn] no YouTube link found: {first_url}", file=sys.stderr)
-
-    return 0
+            print(f"[downloaded] {youtube_url}")
+        else:
+            print(f"[warn] no YouTube link found: {first_url}", file=sys.stderr)
+    return status
 
 
 if __name__ == "__main__":
