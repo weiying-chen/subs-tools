@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -16,6 +17,9 @@ from thumbnail_subs import english_youtube_title, sanitize_filename
 
 DEFAULT_ROOT = Path.home() / "text" / "subs"
 DEFAULT_LATEST_BATCH_COUNT = 6
+SERIES_SLUGS = json.loads(
+    Path(__file__).with_name("programmes.json").read_text(encoding="utf-8")
+)
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 W = f"{{{W_NS}}}"
 DATE_RE = re.compile(r"(?<!\d)(20\d{6})(?!\d)")
@@ -36,13 +40,18 @@ class Pair:
 
 
 def discover_sources(root: Path) -> list[Path]:
-    return sorted(
-        path
-        for path in root.iterdir()
-        if path.is_dir()
-        and (path / "output").is_dir()
-        and (path / "edited").is_dir()
-    )
+    sources = []
+    for folder in root.iterdir():
+        if not folder.is_dir() or folder.name.startswith(".") or folder.name == "refs":
+            continue
+        if (folder / "output").is_dir() and (folder / "edited").is_dir():
+            sources.append(folder)
+            continue
+        sources.extend(
+            batch for batch in folder.iterdir()
+            if (batch / "output").is_dir() and (batch / "edited").is_dir()
+        )
+    return sorted(sources)
 
 
 def normalized_stem(path: Path, suffix: str) -> str:
@@ -190,11 +199,13 @@ def docx_to_txt(path: Path) -> str:
     return "\n".join(rendered).rstrip() + "\n"
 
 
-def render_bundle(series: str, batches: list[tuple[Path, list[Pair]]]) -> str:
+def render_bundle(series: str, batches: list[tuple[Path, list[Pair]]], *, all_pairs: bool = False) -> str:
+    label = "All edited folders" if all_pairs else f"Latest {len(batches)}"
+    scope = "全部" if all_pairs else "最近"
     lines = [
-        f"# {series} — Latest {len(batches)}",
+        f"# {series} — {label}",
         "",
-        f"最近 {len(batches)} 個已完成的{series}資料夾。每個資料夾內的所有配對檔案，"
+        f"{scope} {len(batches)} 個有配對的{series}資料夾。每個資料夾內的所有配對檔案，"
         "均依序收錄 `output/` 的 pre-edit 與 `edited/` 的 post-edit，內容保留標準 TXT 欄位格式。",
     ]
     for source, pairs in batches:
@@ -217,6 +228,29 @@ def render_bundle(series: str, batches: list[tuple[Path, list[Pair]]]) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
+def refresh_all(root: Path, series: str, *, check: bool = False, dry_run: bool = False) -> int:
+    batches = [
+        (source, pairs)
+        for source in sorted(discover_sources(root), key=source_order)
+        if (pairs := discover_source_pairs(source, series))
+    ]
+    if not batches:
+        print(f"[refs] no matched draft/final pairs for {series}", file=sys.stderr)
+        return 1
+    output = root / "refs" / f"{SERIES_SLUGS.get(series, series)}.md"
+    content = render_bundle(series, batches, all_pairs=True)
+    if output.exists() and output.read_text(encoding="utf-8") == content:
+        print(f"[refs] up to date: {output}")
+        return 0
+    if check or dry_run:
+        print(f"[refs] {'stale' if check else 'would update'}: {output}")
+        return int(check)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(content, encoding="utf-8")
+    print(f"[refs] updated: {output}")
+    return 0
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--series", required=True, help="series name used for the reference folder and heading")
@@ -228,6 +262,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help=f"maximum number of latest batches to include (default: {DEFAULT_LATEST_BATCH_COUNT})",
     )
     parser.add_argument("--check", action="store_true", help="report a stale reference without rewriting it")
+    parser.add_argument("--all", action="store_true", help="write one flat reference file with every matched pair")
     parser.add_argument("--dry-run", action="store_true", help="show the target without rewriting it")
     args = parser.parse_args(argv)
     if args.latest < 1:
@@ -242,6 +277,8 @@ def main() -> int:
     if not root.is_dir():
         print(f"[error] subtitle root not found: {root}", file=sys.stderr)
         return 2
+    if args.all:
+        return refresh_all(root, args.series, check=args.check, dry_run=args.dry_run)
     sources = discover_sources(root)
     batches = latest_batches(
         discover_batches(sources, series=args.series), limit=args.latest

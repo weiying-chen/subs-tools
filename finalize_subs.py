@@ -14,6 +14,7 @@ from docx import Document
 from docx.oxml.ns import qn
 
 import clean_subs
+import ref_subs
 import rename_subs
 import thumbnail_subs
 
@@ -157,6 +158,23 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def reference_target(path: Path) -> tuple[Path, str] | None:
+    final = path.resolve()
+    batch = final.parent.parent
+    if final.parent.name != "edited" or not (batch / "output").is_dir():
+        return None
+    name = final.name
+    series = name.split("_", 1)[0]
+    if name.startswith("【") and "】" in name:
+        series = name[1:name.index("】")]
+    slug = ref_subs.SERIES_SLUGS.get(series)
+    if slug is None:
+        return None
+    container = batch.parent
+    root = container.parent if container.name in {series, slug} else container
+    return root, series
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv or sys.argv[1:])
     targets = rename_subs.resolve_input_paths(args.paths)
@@ -169,6 +187,7 @@ def main(argv: list[str] | None = None) -> int:
 
     exit_code = 0
     analysis_items: list[tuple[Path, str]] = []
+    reference_targets: set[tuple[Path, str]] = set()
     for path in targets:
         if not path.exists():
             print(f"[error] not found: {path}", file=sys.stderr)
@@ -195,6 +214,17 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[exported] {result.thumbnail_path}")
         print(f"[renamed] {result.final_path}")
         analysis_items.append((result.final_path, result.analysis_text))
+        target = reference_target(result.final_path)
+        if target is not None:
+            reference_targets.add(target)
+
+    for root, series in sorted(reference_targets):
+        try:
+            if ref_subs.refresh_all(root, series):
+                exit_code = 1
+        except OSError as exc:
+            print(f"[refs] {series} refresh failed: {exc}", file=sys.stderr)
+            exit_code = 1
 
     if analysis_items:
         analysis_exit_code = run_subtitle_analysis(analysis_items)
