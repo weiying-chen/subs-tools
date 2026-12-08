@@ -136,32 +136,14 @@ def build_youtube_download_command(
     format_selector: str | None = None,
     temp_directory: Path | None = None,
     cookies_path: Path | None = None,
-    player_clients: str = "mweb,tv,web_safari",
-    use_token_provider: bool = True,
 ) -> list[str]:
-    token_script = (
-        Path.home()
-        / ".local/share/bgutil-ytdlp-pot-provider/server/build/generate_once.js"
-    )
     command = [
         "yt-dlp",
+        "--ignore-config",
         "--no-playlist",
         "--js-runtimes",
         "node",
     ]
-    if use_token_provider:
-        command.extend(
-            [
-                "--extractor-args",
-                f"youtubepot-bgutilscript:script_path={token_script}",
-            ]
-        )
-    command.extend(
-        [
-            "--extractor-args",
-            f"youtube:player_client={player_clients};player_js_variant=tv",
-        ]
-    )
     if cookies_path is not None:
         command.extend(["--cookies", str(cookies_path)])
     if format_selector:

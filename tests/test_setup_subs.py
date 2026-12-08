@@ -38,13 +38,10 @@ class SetupSubsYoutubeTest(unittest.TestCase):
             command,
             [
                 "yt-dlp",
+                "--ignore-config",
                 "--no-playlist",
                 "--js-runtimes",
                 "node",
-                "--extractor-args",
-                "youtubepot-bgutilscript:script_path=/home/tester/.local/share/bgutil-ytdlp-pot-provider/server/build/generate_once.js",
-                "--extractor-args",
-                "youtube:player_client=mweb,tv,web_safari;player_js_variant=tv",
                 "--paths",
                 "/work/subs",
                 "https://www.youtube.com/watch?v=tCL86SwAlFI",
@@ -82,13 +79,7 @@ class SetupSubsYoutubeTest(unittest.TestCase):
             fallback_command[fallback_command.index("--format") + 1],
             "18",
         )
-        self.assertIn(
-            "youtube:player_client=mweb,tv,web_safari;player_js_variant=tv",
-            fallback_command,
-        )
-        self.assertTrue(
-            any("youtubepot-bgutilscript" in argument for argument in fallback_command)
-        )
+        self.assertNotIn("--extractor-args", fallback_command)
 
     def test_youtube_download_command_uses_exported_cookies(self) -> None:
         command = setup_module.build_youtube_download_command(
