@@ -251,17 +251,28 @@ def render_bundle(series: str, batches: list[tuple[Path, list[Pair]]], *, all_pa
     return "\n".join(lines).rstrip() + "\n"
 
 
-def refresh_all(root: Path, series: str, *, check: bool = False, dry_run: bool = False) -> int:
+def refresh_all(
+    root: Path, series: str, *, check: bool = False,
+    dry_run: bool = False, latest: int | None = None,
+) -> int:
+    slug = SERIES_SLUGS.get(series, series)
+    if Path(slug).name != slug or slug in {"", ".", ".."}:
+        print(f"[refs] invalid programme name: {series}", file=sys.stderr)
+        return 2
     batches = [
         (source, pairs)
         for source in sorted(discover_sources(root), key=source_order)
-        if (pairs := discover_source_pairs(source, series))
+        if (pairs := discover_source_pairs(
+            source, None if source.relative_to(root).parts[0] == slug else series
+        ))
     ]
     if not batches:
         print(f"[refs] no matched draft/final pairs for {series}", file=sys.stderr)
         return 1
-    output = root / "refs" / f"{SERIES_SLUGS.get(series, series)}.md"
-    content = render_bundle(series, batches, all_pairs=True)
+    if latest is not None:
+        batches = batches[-latest:]
+    output = root / slug / "refs.md"
+    content = render_bundle(series, batches, all_pairs=latest is None)
     if output.exists() and output.read_text(encoding="utf-8") == content:
         print(f"[refs] up to date: {output}")
         return 0
@@ -278,17 +289,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--series", required=True, help="series name used for the reference folder and heading")
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT, help=f"subtitle root (default: {DEFAULT_ROOT})")
-    parser.add_argument(
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument(
         "--latest",
         type=int,
-        default=DEFAULT_LATEST_BATCH_COUNT,
-        help=f"maximum number of latest batches to include (default: {DEFAULT_LATEST_BATCH_COUNT})",
+        help="limit refs.md to the latest N matched batches",
     )
     parser.add_argument("--check", action="store_true", help="report a stale reference without rewriting it")
-    parser.add_argument("--all", action="store_true", help="write one flat reference file with every matched pair")
+    scope.add_argument("--all", action="store_true", help="include every matched pair (default)")
     parser.add_argument("--dry-run", action="store_true", help="show the target without rewriting it")
     args = parser.parse_args(argv)
-    if args.latest < 1:
+    if args.latest is not None and args.latest < 1:
         parser.error("--latest must be at least 1")
     return args
 
@@ -300,34 +311,9 @@ def main() -> int:
     if not root.is_dir():
         print(f"[error] subtitle root not found: {root}", file=sys.stderr)
         return 2
-    if args.all:
-        return refresh_all(root, args.series, check=args.check, dry_run=args.dry_run)
-    sources = discover_sources(root)
-    batches = latest_batches(
-        discover_batches(sources, series=args.series), limit=args.latest
+    return refresh_all(
+        root, args.series, check=args.check, dry_run=args.dry_run, latest=args.latest
     )
-    if not batches:
-        print("[error] no complete folders found", file=sys.stderr)
-        return 1
-    output = root / "refs" / args.series / f"latest-{len(batches)}.md"
-    content = render_bundle(args.series, batches)
-    changed = not output.exists() or output.read_text(encoding="utf-8") != content
-    if args.check:
-        if changed:
-            print(f"stale: {output}", file=sys.stderr)
-            return 1
-        print("reference file is up to date")
-        return 0
-    if args.dry_run:
-        print(f"would update: {output}" if changed else "reference file is up to date")
-        return 0
-    output.parent.mkdir(parents=True, exist_ok=True)
-    if changed:
-        output.write_text(content, encoding="utf-8")
-        print(f"updated: {output}")
-    else:
-        print("reference file is up to date")
-    return 0
 
 
 if __name__ == "__main__":

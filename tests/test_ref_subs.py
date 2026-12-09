@@ -42,8 +42,8 @@ def write_subtitle_docx(path: Path, title: str, english: str) -> None:
 
 
 class RefSubsTest(unittest.TestCase):
-    def test_latest_argument_defaults_to_six_and_accepts_override(self) -> None:
-        self.assertEqual(ref_module.parse_args(["--series", "人文講堂"]).latest, 6)
+    def test_latest_argument_defaults_to_all_and_accepts_override(self) -> None:
+        self.assertIsNone(ref_module.parse_args(["--series", "人文講堂"]).latest)
         self.assertEqual(
             ref_module.parse_args(["--series", "人文講堂", "--latest", "4"]).latest,
             4,

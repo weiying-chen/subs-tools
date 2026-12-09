@@ -125,14 +125,11 @@ python3 /home/weiying/python/subs-tools/ref_subs.py \
   --series 大愛真健康
 ```
 
-The generator automatically searches batch folders under `~/text/subs`, filters
-their matched pairs by the series name, selects the latest six complete folders
-(or every available folder when fewer exist), and includes every matched file
-within each selected folder. Pass `--latest N` to choose another maximum; the
-default is 6, and the filename uses the number actually selected. It normalizes
-both DOCX versions back to the standard TXT field
-structure. Use `--root` for a different subtitle project,
-or `--dry-run`/`--check` to avoid rewriting the reference.
+The generator writes `programme/refs.md` and includes all matched draft and
+final pairs from active and archived batches. It also recognizes older batches
+by the programme name in the filename. Pass `--latest N` to limit the bundle,
+`--root` for a different subtitle workspace, or `--dry-run`/`--check` to avoid
+rewriting the reference.
 
 Shift every generated subtitle 10 seconds later when the source timecodes are early:
 

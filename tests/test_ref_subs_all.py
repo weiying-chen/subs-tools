@@ -22,12 +22,26 @@ class AllReferencesTest(TestCase):
                 (batch / "edited" / f"人文講堂_{title}_final.docx").touch()
             with patch.object(ref_subs, "docx_to_txt", return_value="Example"):
                 self.assertEqual(ref_subs.refresh_all(root, "人文講堂"), 0)
-            bundle = (root / "refs" / "key-to-wisdom.md").read_text()
+            bundle = (programme / "refs.md").read_text()
             self.assertIn("# 2025/1203", bundle)
             self.assertLess(bundle.index("## 人文講堂_Archived"), bundle.index("## 人文講堂_Active"))
 
     def test_loads_programme_slugs_from_shared_map(self):
         self.assertEqual(ref_subs.SERIES_SLUGS["大愛真健康"], "easy-fitness")
+
+    def test_programme_folder_identifies_unprefixed_archive_files(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            programme = root / "daily-life-at-jing-si-abode"
+            batch = programme / "2025" / "1203"
+            (batch / "output").mkdir(parents=True)
+            (batch / "edited").mkdir()
+            (batch / "output" / "97_example_al.docx").touch()
+            final = batch / "edited" / "97_example_final.docx"
+            final.touch()
+            with patch.object(ref_subs, "docx_to_txt", return_value="Example"):
+                self.assertEqual(ref_subs.refresh_all(root, "精舍日常"), 0)
+            self.assertIn("## 97_example", (programme / "refs.md").read_text())
 
     def test_nested_batch_is_discovered_and_refreshes_at_workspace_root(self):
         with TemporaryDirectory() as directory:
@@ -50,6 +64,6 @@ class AllReferencesTest(TestCase):
             (batch / "edited" / "人文講堂_paired_final.docx").touch()
             with patch.object(ref_subs, "docx_to_txt", return_value="Example"):
                 self.assertEqual(ref_subs.refresh_all(root, "人文講堂"), 0)
-            bundle = (root / "refs" / "key-to-wisdom.md").read_text()
+            bundle = (root / "key-to-wisdom" / "refs.md").read_text()
             self.assertIn("人文講堂_paired", bundle)
             self.assertNotIn("人文講堂_pending", bundle)
