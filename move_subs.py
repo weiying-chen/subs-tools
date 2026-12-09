@@ -11,6 +11,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import rename_subs
+
 
 DOWNLOADS = Path("/mnt/c/Users/026422/Downloads")
 SUBTITLE_ROOT = Path.home() / "text" / "subs"
@@ -32,8 +34,35 @@ def match_programme(name: str) -> str | None:
     return next(iter(matches)) if len(matches) == 1 else None
 
 
+def edited_destination(path: Path, root: Path, programme: str | None) -> Path | None:
+    final_name = rename_subs.final_name_for(path)
+    draft_name = final_name.stem.removesuffix(rename_subs.FINAL_SUFFIX) + "_al.docx"
+    drafts = []
+    for pattern in ("*/output", "*/*/output", "*/20[0-9][0-9]/*/output"):
+        for output in root.glob(pattern):
+            parts = output.relative_to(root).parts
+            if any(part.startswith(".") for part in parts):
+                continue
+            if programme and parts[0] != programme and match_programme(path.stem) != programme:
+                continue
+            if (output / draft_name).is_file():
+                drafts.append(output)
+    if len(drafts) != 1:
+        reason = "no matching draft" if not drafts else "multiple matching drafts"
+        print(f"[skip] {reason}: {path.name}")
+        return None
+    destination = drafts[0].parent / "edited"
+    for name in (path.name, final_name.name):
+        target = destination / name
+        if target.exists() or target.is_symlink():
+            print(f"[skip] edit already exists: {target}")
+            return None
+    return destination
+
+
 def build_plan(source: Path, root: Path, date: str, programme: str | None = None) -> dict[Path, list[Path]]:
     groups: dict[str, list[Path]] = {}
+    plan: dict[Path, list[Path]] = {}
     for path in sorted(source.iterdir()):
         if (
             path.name.startswith((".", "~$"))
@@ -42,11 +71,15 @@ def build_plan(source: Path, root: Path, date: str, programme: str | None = None
             or not path.is_file()
         ):
             continue
+        if rename_subs.is_rename_candidate(path):
+            destination = edited_destination(path, root, programme)
+            if destination is not None:
+                plan.setdefault(destination, []).append(path)
+            continue
         slug = match_programme(path.stem)
         if slug is not None and (programme is None or slug == programme):
             groups.setdefault(slug, []).append(path)
 
-    plan = {}
     for slug, paths in groups.items():
         programme_dir = root / slug
         destination = programme_dir / date
@@ -60,10 +93,15 @@ def build_plan(source: Path, root: Path, date: str, programme: str | None = None
 
 def move_batches(plan: dict[Path, list[Path]]) -> None:
     for destination, files in plan.items():
-        destination.mkdir(parents=True, exist_ok=False)
+        if destination.is_symlink():
+            raise OSError(f"refusing to move into symlink: {destination}")
+        destination.mkdir(parents=True, exist_ok=destination.name == "edited")
         for source in files:
+            target = destination / source.name
+            if target.exists() or target.is_symlink():
+                raise FileExistsError(f"destination already exists: {target}")
             try:
-                shutil.move(source, destination / source.name)
+                shutil.move(source, target)
             except OSError as exc:
                 raise OSError(f"could not move {source} to {destination}: {exc}") from exc
             print(f"[moved] {destination / source.name}")

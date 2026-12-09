@@ -9,6 +9,34 @@ import move_subs
 
 
 class MoveSubsTest(TestCase):
+    def test_returned_edits_route_only_to_unique_matching_drafts(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "subs"
+            downloads = Path(directory) / "Downloads"
+            downloads.mkdir()
+            batch = root / "key-to-wisdom" / "1202"
+            archive = root / "key-to-wisdom" / "2025" / "1202"
+            for folder in (batch, archive):
+                (folder / "output").mkdir(parents=True)
+                (folder / "edited").mkdir()
+                (folder / "output" / "人文講堂_ambiguous_al.docx").touch()
+            (batch / "output" / "人文講堂_plants_al.docx").touch()
+            (archive / "output" / "97_garden_al.docx").touch()
+            names = ("人文講堂_plants_al_el.docx", "97_garden_al_Shawn.docx")
+            skipped = ("人文講堂_ambiguous_al_sy.docx", "人文講堂_unmatched_al_el.docx")
+            for name in (*names, *skipped):
+                (downloads / name).write_text(name)
+
+            plan = move_subs.build_plan(downloads, root, "1209")
+            self.assertEqual(set(plan), {batch / "edited", archive / "edited"})
+            move_subs.move_batches(plan)
+            self.assertTrue((batch / "edited" / names[0]).is_file())
+            self.assertTrue((archive / "edited" / names[1]).is_file())
+            self.assertEqual({file.name for file in downloads.iterdir()}, set(skipped))
+            (downloads / names[0]).write_text("another edit")
+            self.assertEqual(move_subs.build_plan(downloads, root, "1209"), {})
+            self.assertEqual((batch / "edited" / names[0]).read_text(), names[0])
+
     def test_cli_moves_without_input(self):
         with TemporaryDirectory() as directory:
             home = Path(directory)

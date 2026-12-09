@@ -15,6 +15,8 @@ def setup_and_copy(plan: dict[Path, list[Path]], root: Path) -> int:
     status = 0
     failed_batches: set[Path] = set()
     for destination, sources in plan.items():
+        if destination.name == "edited":
+            continue
         if not any(path.suffix.lower() == ".docx" for path in sources):
             print(f"[skip] no DOCX to set up in {destination}")
             continue

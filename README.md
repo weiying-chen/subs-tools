@@ -67,6 +67,10 @@ Run `move-subs` to move matches from Windows Downloads, or `move-subs --dry-run`
 
 New batches use `programme/MMDD/` in Taipei time, with `-2`, `-3`, and so on for same-day batches. The reference generator includes both active batches and completed batches archived under `programme/YYYY/MMDD/`.
 
+Returned DOCX files ending in `_al_el`, `_al_sy`, or `_al_Shawn` go into
+the matching draft batch's `edited/` folder. Both commands leave edits with
+missing or ambiguous drafts in Downloads. `import-subs` skips setup for edits.
+
 Run `import-subs` from any directory. By default it imports from Windows Downloads into `~/text/subs`. After setup, type `cd ` and paste the copied absolute batch path. Existing TXT files are preserved. The same source, programme filter, and dry-run options are available.
 
 Generate subtitle docx files:
