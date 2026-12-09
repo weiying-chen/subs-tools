@@ -65,6 +65,8 @@ file with work in progress by generating into temporary output paths.
 
 Run `move-subs` to move matches from Windows Downloads, or `move-subs --dry-run` to preview the move. Pass a source directory to use another location, or `--programme key-to-wisdom` to limit the scan to one programme.
 
+New batches use `programme/MMDD/` in Taipei time, with `-2`, `-3`, and so on for same-day batches. The reference generator includes both active batches and completed batches archived under `programme/YYYY/MMDD/`.
+
 Run `import-subs` from any directory. By default it imports from Windows Downloads into `~/text/subs`. After setup, type `cd ` and paste the copied absolute batch path. Existing TXT files are preserved. The same source, programme filter, and dry-run options are available.
 
 Generate subtitle docx files:

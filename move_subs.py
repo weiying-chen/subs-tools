@@ -83,7 +83,7 @@ def main(
     programme = match_programme(args.programme) if args.programme else None
     if args.programme and programme is None:
         parser.error(f"unknown or ambiguous programme: {args.programme}")
-    date = datetime.now(ZoneInfo("Asia/Taipei")).date().isoformat()
+    date = datetime.now(ZoneInfo("Asia/Taipei")).strftime("%m%d")
     try:
         root = args.root.expanduser().resolve()
         plan = build_plan(args.source.expanduser(), root, date, programme)

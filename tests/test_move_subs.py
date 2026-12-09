@@ -1,6 +1,7 @@
 from pathlib import Path
 from subprocess import DEVNULL, run
 import sys
+import re
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
@@ -21,7 +22,9 @@ class MoveSubsTest(TestCase):
             self.assertTrue((source / "人文講堂_lecture.txt").exists())
             moved = run(command, stdin=DEVNULL, check=True, capture_output=True, text=True)
             self.assertIn("[moved] ", moved.stdout)
-            self.assertEqual(len(list(root.glob("key-to-wisdom/*/人文講堂_lecture.txt"))), 1)
+            batches = list(root.glob("key-to-wisdom/*/人文講堂_lecture.txt"))
+            self.assertEqual(len(batches), 1)
+            self.assertIsNotNone(re.fullmatch(r"\d{4}", batches[0].parent.name))
             empty = run(command, stdin=DEVNULL, check=True, capture_output=True, text=True)
             self.assertIn("[skip] ", empty.stdout)
 
@@ -31,15 +34,15 @@ class MoveSubsTest(TestCase):
             source = home / "Downloads"
             source.mkdir()
             root = home / "subs"
-            existing = root / "key-to-wisdom" / "2026-12-08"
+            existing = root / "key-to-wisdom" / "1208"
             existing.mkdir(parents=True)
             matches = ("人文講堂_演講.docx", "Key to Wisdom - Lecture.txt")
             unselected = ("notes.txt", "~$人文講堂.docx", "人文講堂_大愛學漢醫.txt")
             for name in (*matches, *unselected):
                 (source / name).write_text(name, encoding="utf-8")
 
-            plan = move_subs.build_plan(source, root, "2026-12-08")
-            expected = root / "key-to-wisdom" / "2026-12-08-2"
+            plan = move_subs.build_plan(source, root, "1208")
+            expected = root / "key-to-wisdom" / "1208-2"
             self.assertEqual(list(plan), [expected])
             self.assertFalse(expected.exists())
             move_subs.move_batches(plan)
