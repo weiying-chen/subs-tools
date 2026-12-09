@@ -8,6 +8,24 @@ import finalize_subs
 
 
 class AllReferencesTest(TestCase):
+    def test_archive_and_active_batches_share_one_bundle(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            programme = root / "key-to-wisdom"
+            for batch, title in (
+                (programme / "2025" / "1203", "Archived"),
+                (programme / "1203", "Active"),
+            ):
+                (batch / "output").mkdir(parents=True)
+                (batch / "edited").mkdir()
+                (batch / "output" / f"人文講堂_{title}_al.docx").touch()
+                (batch / "edited" / f"人文講堂_{title}_final.docx").touch()
+            with patch.object(ref_subs, "docx_to_txt", return_value="Example"):
+                self.assertEqual(ref_subs.refresh_all(root, "人文講堂"), 0)
+            bundle = (root / "refs" / "key-to-wisdom.md").read_text()
+            self.assertIn("# 2025/1203", bundle)
+            self.assertLess(bundle.index("## 人文講堂_Archived"), bundle.index("## 人文講堂_Active"))
+
     def test_loads_programme_slugs_from_shared_map(self):
         self.assertEqual(ref_subs.SERIES_SLUGS["大愛真健康"], "easy-fitness")
 

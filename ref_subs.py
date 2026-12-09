@@ -10,7 +10,9 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from thumbnail_subs import english_youtube_title, sanitize_filename
 
@@ -23,6 +25,7 @@ SERIES_SLUGS = json.loads(
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 W = f"{{{W_NS}}}"
 DATE_RE = re.compile(r"(?<!\d)(20\d{6})(?!\d)")
+ARCHIVE_YEAR_RE = re.compile(r"20\d{2}")
 LABELS = {
     "youtube": {"建議YT標題：", "建議YT標題:", "YT_TITLE_SUGGESTED:"},
     "title": {"建議標題：", "建議標題:", "TITLE_SUGGESTED:"},
@@ -47,10 +50,14 @@ def discover_sources(root: Path) -> list[Path]:
         if (folder / "output").is_dir() and (folder / "edited").is_dir():
             sources.append(folder)
             continue
-        sources.extend(
-            batch for batch in folder.iterdir()
-            if (batch / "output").is_dir() and (batch / "edited").is_dir()
-        )
+        for batch in folder.iterdir():
+            if (batch / "output").is_dir() and (batch / "edited").is_dir():
+                sources.append(batch)
+            elif batch.is_dir() and ARCHIVE_YEAR_RE.fullmatch(batch.name):
+                sources.extend(
+                    archived for archived in batch.iterdir()
+                    if (archived / "output").is_dir() and (archived / "edited").is_dir()
+                )
     return sorted(sources)
 
 
@@ -114,6 +121,17 @@ def pair_date(pair: Pair) -> tuple[int, str]:
 
 
 def source_order(source: Path) -> tuple[str, int, str]:
+    date = re.fullmatch(r"(20\d{2})-(\d{2})-(\d{2})(?:-(\d+))?", source.name)
+    if date:
+        year, month, day, suffix = date.groups()
+        return ("~date", int(year + month + day), f"{int(suffix or 1):08d}")
+    short = re.fullmatch(r"(\d{4})(?:-(\d+))?", source.name)
+    if short:
+        year = source.parent.name
+        if not ARCHIVE_YEAR_RE.fullmatch(year):
+            year = str(datetime.now(ZoneInfo("Asia/Taipei")).year)
+        month_day, suffix = short.groups()
+        return ("~date", int(year + month_day), f"{int(suffix or 1):08d}")
     match = re.fullmatch(r"([^0-9]*)([0-9]+)", source.name)
     if match:
         return (match.group(1), int(match.group(2)), source.name)
@@ -209,7 +227,12 @@ def render_bundle(series: str, batches: list[tuple[Path, list[Pair]]], *, all_pa
         "均依序收錄 `output/` 的 pre-edit 與 `edited/` 的 post-edit，內容保留標準 TXT 欄位格式。",
     ]
     for source, pairs in batches:
-        lines.extend(["", "---", "", f"# {source.name}"])
+        label = (
+            f"{source.parent.name}/{source.name}"
+            if ARCHIVE_YEAR_RE.fullmatch(source.parent.name)
+            else source.name
+        )
+        lines.extend(["", "---", "", f"# {label}"])
         for pair in pairs:
             lines.extend(
                 [
