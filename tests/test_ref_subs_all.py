@@ -39,6 +39,7 @@ class AllReferencesTest(TestCase):
             (batch / "output" / "97_example_al.docx").touch()
             final = batch / "edited" / "97_example_final.docx"
             final.touch()
+            self.assertEqual(finalize_subs.reference_target(final), (root, "精舍日常"))
             with patch.object(ref_subs, "docx_to_txt", return_value="Example"):
                 self.assertEqual(ref_subs.refresh_all(root, "精舍日常"), 0)
             self.assertIn("## 97_example", (programme / "refs.md").read_text())

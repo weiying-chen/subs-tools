@@ -163,6 +163,12 @@ def reference_target(path: Path) -> tuple[Path, str] | None:
     batch = final.parent.parent
     if final.parent.name != "edited" or not (batch / "output").is_dir():
         return None
+    container = batch.parent
+    if ref_subs.ARCHIVE_YEAR_RE.fullmatch(container.name):
+        container = container.parent
+    for series, slug in ref_subs.SERIES_SLUGS.items():
+        if container.name == slug:
+            return container.parent, series
     name = final.name
     series = name.split("_", 1)[0]
     if name.startswith("【") and "】" in name:
@@ -170,7 +176,6 @@ def reference_target(path: Path) -> tuple[Path, str] | None:
     slug = ref_subs.SERIES_SLUGS.get(series)
     if slug is None:
         return None
-    container = batch.parent
     root = container.parent if container.name in {series, slug} else container
     return root, series
 
