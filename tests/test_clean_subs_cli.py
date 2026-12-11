@@ -361,7 +361,8 @@ class CleanSubsCliTest(unittest.TestCase):
             doc.add_picture(str(image_path))
             doc.add_paragraph("Image created with ChatGPT.")
             doc.add_paragraph("")
-            doc.add_paragraph("顏色的意義")
+            heading = doc.add_paragraph("顏色的意義")
+            heading.add_run(":")
             doc.add_paragraph("太長讀不完")
             doc.add_paragraph("不貼切或不通順")
             doc.add_paragraph("參考資料沒貼好")
@@ -376,7 +377,7 @@ class CleanSubsCliTest(unittest.TestCase):
 
             texts = [paragraph.text for paragraph in Document(output_path).paragraphs]
             self.assertIn("Image created with ChatGPT.", texts)
-            self.assertNotIn("顏色的意義", texts)
+            self.assertNotIn("顏色的意義:", texts)
             self.assertNotIn("太長讀不完", texts)
             self.assertNotIn("不貼切或不通順", texts)
             self.assertNotIn("參考資料沒貼好", texts)

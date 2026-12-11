@@ -341,10 +341,14 @@ def _next_content_index(paragraphs, start: int) -> int | None:
     return None
 
 
+def _is_editor_color_legend_heading(text: str) -> bool:
+    return text.strip().rstrip(":：").rstrip() == EDITOR_COLOR_LEGEND_HEADING
+
+
 def _editor_color_legend_indexes(paragraphs) -> set[int]:
     remove_indexes: set[int] = set()
     for idx, paragraph in enumerate(paragraphs):
-        if paragraph.text.strip() != EDITOR_COLOR_LEGEND_HEADING:
+        if not _is_editor_color_legend_heading(paragraph.text):
             continue
 
         candidate_indexes = [idx]
