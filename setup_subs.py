@@ -25,7 +25,7 @@ HIGHLIGHTED_LINE_RE = re.compile(
 )
 # Some files keep subtitle rows as full lines in paragraph text.
 PARAGRAPH_TAB_LINE_RE = re.compile(
-    r"^(\d{2}:\d{2}:\d{2}:\d{2})\t+(\d{2}:\d{2}:\d{2}:\d{2})\t+(.+)$"
+    r"^(\d{2}:\d{2}:\d{2}:\d{2})[ \t]+(\d{2}:\d{2}:\d{2}:\d{2})[ \t]+(.+)$"
 )
 PARAGRAPH_COMPACT_LINE_RE = re.compile(
     r"^(\d{2}:\d{2}:\d{2}:\d{2})(\d{2}:\d{2}:\d{2}:\d{2})(.+)$"

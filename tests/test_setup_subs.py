@@ -10,6 +10,15 @@ from unittest import mock
 SETUP_MODULE_PATH = Path(__file__).resolve().parents[1] / "setup_subs.py"
 
 
+def test_space_separated_timestamp_row_preserves_subtitle_spaces():
+    module = load_module("setup_subs", SETUP_MODULE_PATH)
+    assert module.parse_paragraph_row("00:00:03:00 00:00:05:03 Subtitle  text") == (
+        "00:00:03:00",
+        "00:00:05:03",
+        "Subtitle  text",
+    )
+
+
 def load_module(name: str, path: Path):
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
