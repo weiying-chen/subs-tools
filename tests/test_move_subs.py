@@ -9,6 +9,12 @@ import move_subs
 
 
 class MoveSubsTest(TestCase):
+    def test_daily_life_speaker_name_identifies_programme(self):
+        self.assertEqual(
+            move_subs.match_programme("124_格師父─生活規律。培養德格05.docx"),
+            "daily-life-at-jing-si-abode",
+        )
+
     def test_returned_edits_route_only_to_unique_matching_drafts(self):
         with TemporaryDirectory() as directory:
             root = Path(directory) / "subs"
@@ -36,6 +42,22 @@ class MoveSubsTest(TestCase):
             (downloads / names[0]).write_text("another edit")
             self.assertEqual(move_subs.build_plan(downloads, root, "1209"), {})
             self.assertEqual((batch / "edited" / names[0]).read_text(), names[0])
+
+    def test_returned_edit_with_copy_number_routes_to_matching_draft(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "subs"
+            downloads = Path(directory) / "Downloads"
+            downloads.mkdir()
+            batch = root / "key-to-wisdom" / "1207"
+            (batch / "output").mkdir(parents=True)
+            (batch / "edited").mkdir()
+            (batch / "output" / "人文講堂_example_al.docx").touch()
+            returned = downloads / "人文講堂_example_al_el 1.docx"
+            returned.touch()
+
+            plan = move_subs.build_plan(downloads, root, "1214")
+
+            self.assertEqual(plan, {batch / "edited": [returned]})
 
     def test_cli_moves_without_input(self):
         with TemporaryDirectory() as directory:

@@ -19,7 +19,12 @@ SUBTITLE_ROOT = Path.home() / "text" / "subs"
 PROGRAMMES = json.loads(
     Path(__file__).resolve().with_name("programmes.json").read_text(encoding="utf-8")
 )
-NAME_ALIASES = {"看中醫": "大愛學漢醫", "大愛全紀錄": "大愛全紀實", "靜思書軒心靈講座": "心靈講座"}
+NAME_ALIASES = {
+    "看中醫": "大愛學漢醫",
+    "大愛全紀錄": "大愛全紀實",
+    "靜思書軒心靈講座": "心靈講座",
+    "格師父": "精舍日常",
+}
 
 
 def normalized_name(name: str) -> str:

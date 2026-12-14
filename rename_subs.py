@@ -3,20 +3,24 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
 
 RENAME_SUFFIXES = ("_al_el", "_al_sy", "_al_Shawn")
 FINAL_SUFFIX = "_final"
+RENAME_SUFFIX_RE = re.compile(
+    rf"(?:{'|'.join(re.escape(suffix) for suffix in RENAME_SUFFIXES)})"
+    r"(?: \d+| \(\d+\))?$"
+)
 
 
 def final_name_for(path: Path) -> Path:
     stem = path.stem
-    for suffix in RENAME_SUFFIXES:
-        if stem.endswith(suffix):
-            base = stem[: -len(suffix)]
-            return path.with_name(f"{base}{FINAL_SUFFIX}{path.suffix}")
+    match = RENAME_SUFFIX_RE.search(stem)
+    if match:
+        return path.with_name(f"{stem[:match.start()]}{FINAL_SUFFIX}{path.suffix}")
     if stem.endswith(FINAL_SUFFIX):
         return path
     raise ValueError(f"unsupported subtitle filename: {path.name}")
@@ -25,7 +29,7 @@ def final_name_for(path: Path) -> Path:
 def is_rename_candidate(path: Path) -> bool:
     if path.suffix.lower() != ".docx" or path.name.startswith("~$"):
         return False
-    return any(path.stem.endswith(suffix) for suffix in RENAME_SUFFIXES)
+    return RENAME_SUFFIX_RE.search(path.stem) is not None
 
 
 def resolve_input_paths(raw_paths: list[str]) -> list[Path]:
