@@ -31,6 +31,14 @@ def load_module(name: str, path: Path):
 setup_module = load_module("setup_subs", SETUP_MODULE_PATH)
 
 
+class SetupSubsOutputTest(unittest.TestCase):
+    def test_editable_text_omits_thumbnail_section(self) -> None:
+        content = setup_module.render_output_content([], is_baseline=False)
+
+        self.assertNotIn("THUMBNAIL:", content)
+        self.assertIn("INTRO:\n\nBODY:", content)
+
+
 class SetupSubsYoutubeTest(unittest.TestCase):
     def test_youtube_download_command_targets_docx_directory(self) -> None:
         with mock.patch.object(

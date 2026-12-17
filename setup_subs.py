@@ -346,8 +346,6 @@ def render_output_content(lines: list[str], *, is_baseline: bool) -> str:
         "",
         "INTRO:",
         "",
-        "THUMBNAIL:",
-        "",
         "BODY:",
     ]
     body = "\n".join(lines)
